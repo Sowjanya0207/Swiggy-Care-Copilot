@@ -1,0 +1,23 @@
+{
+    "models": [
+        {
+            "version": "v1",
+            "model_name": "Baseline Model",
+            "algorithm": "DummyClassifier",
+            "model_path": "models/model_v1.pkl",
+            "purpose": "Baseline comparison",
+            "status": "benchmark"
+        },
+        {
+            "version": "v2",
+            "model_name": "Tuned XGBoost",
+            "algorithm": "XGBClassifier",
+            "model_path": "models/model_v2.pkl",
+            "threshold": 0.2,
+            "cv_roc_auc": 0.770572798580657,
+            "test_roc_auc": 0.785586178527355,
+            "status": "champion"
+        }
+    ],
+    "current_champion": "v2"
+}

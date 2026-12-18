@@ -19,7 +19,11 @@ from sklearn.model_selection import (
 from sklearn.pipeline import Pipeline
 from sklearn.model_selection import GridSearchCV
 from sklearn.model_selection import RandomizedSearchCV
+from sklearn.inspection import permutation_importance
 import pandas as pd
+
+import joblib
+from sklearn.dummy import DummyClassifier
 
 
 def train_models():
@@ -282,6 +286,186 @@ def train_models():
     print("Recall:", recall_score(y_test, y_pred_best_xgb))
     print("F1 Score:", f1_score(y_test, y_pred_best_xgb))
     print("ROC AUC:", roc_auc_score(y_test, y_prob_best_xgb))
+
+
+    # Threshold and Business Cost Analysis
+
+    thresholds = [0.2, 0.3, 0.4, 0.5]
+
+    FP_COST = 15
+    FN_COST = 120
+
+    print("\nThreshold and Business Cost Analysis")
+
+    for threshold in thresholds:
+
+        y_pred_threshold = (
+            y_prob_best_xgb >= threshold
+        ).astype(int)
+
+        tn, fp, fn, tp = confusion_matrix(
+            y_test,
+            y_pred_threshold
+        ).ravel()
+
+        precision = precision_score(
+            y_test,
+            y_pred_threshold,
+            zero_division=0
+        )
+
+        recall = recall_score(
+            y_test,
+            y_pred_threshold,
+            zero_division=0
+        )
+
+        f1 = f1_score(
+            y_test,
+            y_pred_threshold,
+            zero_division=0
+        )
+
+        total_cost = (
+            fp * FP_COST + fn * FN_COST
+        )
+
+        print(f"\nThreshold: {threshold}")
+        print("TN:", tn)
+        print("FP:", fp)
+        print("FN:", fn)
+        print("TP:", tp)
+        print("Precision:", precision)
+        print("Recall:", recall)
+        print("F1 Score:", f1)
+        print("Total Business Cost: ₹", total_cost)
+
+
+     # Logistic Regression Regularisation
+     # L1 Regularisation
+     
+    l1_model = LogisticRegression(
+    l1_ratio=1.0,
+    solver="saga",
+    alpha=1.0,
+    max_iter=3000,
+    random_state=42)
+    
+    l1_model.fit(X_train_scaled, y_train)
+    
+    # L2 Regularisation
+    
+    l2_model = LogisticRegression(
+    l1_ratio=0.0,
+    solver="lbfgs",
+    alpha=1.0,
+    max_iter=3000,
+    random_state=42)
+    
+    l2_model.fit(X_train_scaled, y_train)
+    
+    # Compare coefficients
+    
+    l1_coefficients = pd.Series(
+    l1_model.coef_[0], index=X_train.columns)
+    
+    l2_coefficients = pd.Series(
+    l2_model.coef_[0], index=X_train.columns)
+    
+    print("\nL1 Regularisation")
+    print("Number of zero coefficients:", (l1_coefficients == 0).sum())
+    print("Features removed by L1:",
+      l1_coefficients[l1_coefficients == 0].index.tolist())
+      
+    print("\nL2 Regularisation")
+    print("Number of zero coefficients:", (l2_coefficients == 0).sum())
+
+
+    # Random Forest Feature Importance
+
+    rf_importance = pd.Series(
+        best_rf.feature_importances_,
+        index=X_train.columns).sort_values(ascending=False)
+
+    print("\nRandom Forest Feature Importance")
+    print(rf_importance.head(15))
+
+
+    # Permutation Importance
+
+    permutation_result = permutation_importance(
+        best_rf,
+        X_test,
+        y_test,
+        scoring="roc_auc",
+        n_repeats=10,
+        random_state=42,
+        n_jobs=-1
+    )
+
+    permutation_importance_scores = pd.Series(
+        permutation_result.importances_mean,
+        index=X_test.columns
+    ).sort_values(ascending=False)
+
+    print("\nPermutation Importance")
+    print(permutation_importance_scores.head(15))
+
+
+    # Fairness Analysis: Metro vs Tier-2
+
+    y_pred_fairness = (y_prob_best_xgb >= 0.2).astype(int)
+
+    city_groups = X_test["city_tier_Tier-2"]
+
+    print("\nFairness Analysis: Metro vs Tier-2")
+
+    for group_value, group_name in [(0, "Metro"), (1, "Tier-2")]:
+
+        group_mask = city_groups == group_value
+
+        actual = y_test[group_mask]
+        predicted = y_pred_fairness[group_mask]
+
+        tn, fp, fn, tp = confusion_matrix(
+            actual, predicted, labels=[0, 1]
+        ).ravel()
+
+        recall = tp / (tp + fn) if (tp + fn) else 0
+        precision = tp / (tp + fp) if (tp + fp) else 0
+        fpr = fp / (fp + tn) if (fp + tn) else 0
+
+        print(f"\n{group_name}")
+        print("Total Orders:", len(actual))
+        print("True Positives:", tp)
+        print("False Positives:", fp)
+        print("False Negatives:", fn)
+        print("True Negatives:", tn)
+        print("Recall:", round(recall, 4))
+        print("Precision:", round(precision, 4))
+        print("False Positive Rate:", round(fpr, 4))
+    
+    # Save Baseline Model
+    baseline_model = DummyClassifier(strategy="most_frequent")
+    baseline_model.fit(X_train, y_train)
+    joblib.dump(baseline_model, "models/model_v1.pkl")
+    print("\nBaseline model saved successfully!")
+
+
+    # Save Tuned XGBoost Model
+
+    model_v2 = {
+        "model": best_xgb,
+        "feature_columns": X_train.columns.tolist(),
+        "threshold": 0.2,
+        "model_name": "Tuned XGBoost",
+        "cv_roc_auc": random_search.best_score_,
+        "test_roc_auc": roc_auc_score(y_test, y_prob_best_xgb)
+    }
+
+    joblib.dump(model_v2, "models/model_v2.pkl")
+
+    print("\nTuned XGBoost model saved successfully!")
 
 
 if __name__ == "__main__":
