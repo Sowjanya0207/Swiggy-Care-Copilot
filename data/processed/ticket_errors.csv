@@ -1,0 +1,5 @@
+ticket_text,actual,predicted
+"Cancelled my order last week and the money has not returned, also they packed the wrong item and forgot the extra side, this is urgent!!!",refund_status,wrong_or_missing_item
+"cancelled my order last week and the money has not returned, also the app crashes every time I open the cart, thanks order #ORD000755 @support #worstservice",refund_status,app_or_account
+"The food was cold and tasted stale when it arrived, also i was promised a refund but nothing has come back to my account, this is urgent!!!",food_quality,refund_status
+"the delivery partner is taking forever and the tracker is stuck, also the promo code field does not load and the screen goes blank",late_delivery,app_or_account
